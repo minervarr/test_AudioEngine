@@ -1,33 +1,33 @@
-# test_AudioEngine: tests, benchmark and smoke-test tools of the audio_engine.
-# The engine lives in a SIBLING repository (src_AudioEngine); the documentation (manual, Lean proofs)
-# in another sibling (doc_AudioEngine). Nothing is nested; override the paths with the cache variables.
+# test-audio-engine: tests, benchmark and smoke-test tools of the audio_engine.
+# The engine lives in a SIBLING repository (src-audio-engine); the documentation (manual, Lean proofs)
+# in another sibling (doc-audio-engine). Nothing is nested; override the paths with the cache variables.
 #
-#   cmake -S test_AudioEngine -B build -G Ninja && cmake --build build && ctest --test-dir build
-#   (add -DAE_NAVA_DIR=/path/to/src_MusicAudioCreator to also build and run nava_decoder_test; the .nava
-#    example it decodes lives in test_MusicAudioCreator: see AE_NAVA_EXAMPLES_DIR below)
+#   cmake -S test-audio-engine -B build -G Ninja && cmake --build build && ctest --test-dir build
+#   (add -DAE_NAVA_DIR=/path/to/src-music-creator to also build and run nava_decoder_test; the .nava
+#    example it decodes lives in test-music-creator: see AE_NAVA_EXAMPLES_DIR below)
 #
-# Before the first configure, src_AudioEngine needs its vendored libraries (see its CMakeLists):
-#   git -C ../src_AudioEngine submodule update --init   (libusb, libFLAC)
-#   python3 ../src_AudioEngine/initialize_files.py       (mpg123 + LAME; only for the MP3 backend)
+# Before the first configure, src-audio-engine needs its vendored libraries (see its CMakeLists):
+#   git -C ../src-audio-engine submodule update --init   (libusb, libFLAC)
+#   python3 ../src-audio-engine/initialize_files.py       (mpg123 + LAME; only for the MP3 backend)
 cmake_minimum_required(VERSION 3.22)
 project(audio_engine_tests LANGUAGES C CXX)
 
-set(AE_SRC_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../src_AudioEngine" CACHE PATH
-    "Path of the audio_engine repository (src_AudioEngine)")
-set(AE_DOC_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../doc_AudioEngine" CACHE PATH
-    "Path of the audio_engine documentation repository (doc_AudioEngine): test catalogue and Lean proofs")
+set(AE_SRC_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../src-audio-engine" CACHE PATH
+    "Path of the audio_engine repository (src-audio-engine)")
+set(AE_DOC_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../doc-audio-engine" CACHE PATH
+    "Path of the audio_engine documentation repository (doc-audio-engine): test catalogue and Lean proofs")
 
 get_filename_component(AE_SRC_DIR "${AE_SRC_DIR}" ABSOLUTE BASE_DIR "${CMAKE_BINARY_DIR}")
 get_filename_component(AE_DOC_DIR "${AE_DOC_DIR}" ABSOLUTE BASE_DIR "${CMAKE_BINARY_DIR}")
 if(NOT EXISTS "${AE_SRC_DIR}/CMakeLists.txt" OR NOT EXISTS "${AE_SRC_DIR}/core/include")
   message(FATAL_ERROR
-    "test_AudioEngine: the engine (src_AudioEngine) was not found at '${AE_SRC_DIR}'.\n"
-    "Clone/place src_AudioEngine next to test_AudioEngine, or pass -DAE_SRC_DIR=/path/to/src_AudioEngine.")
+    "test-audio-engine: the engine (src-audio-engine) was not found at '${AE_SRC_DIR}'.\n"
+    "Clone/place src-audio-engine next to test-audio-engine, or pass -DAE_SRC_DIR=/path/to/src-audio-engine.")
 endif()
 if(NOT EXISTS "${AE_DOC_DIR}/manual/chapters")
-  message(WARNING "test_AudioEngine: doc_AudioEngine not found at '${AE_DOC_DIR}'. "
+  message(WARNING "test-audio-engine: doc-audio-engine not found at '${AE_DOC_DIR}'. "
                   "The meta tests audio_catalog_check and audio_lean_proofs will FAIL with a message. "
-                  "Pass -DAE_DOC_DIR=/path/to/doc_AudioEngine.")
+                  "Pass -DAE_DOC_DIR=/path/to/doc-audio-engine.")
 endif()
 
 set(CMAKE_C_STANDARD 11)
@@ -87,20 +87,20 @@ foreach(t dsp_null_test dsp_bench a2dp_sbc_test requantize_test ring_buffer_test
 endforeach()
 
 # NAVA decoder: decodes a real example through ae::NavaDecoder (see the test header). Registered ONLY when
-# AE_NAVA_DIR (cache variable defined by the engine; path to src_MusicAudioCreator) points at a checkout.
-# The example file lives in the SIBLING test_MusicAudioCreator (examples/lacrimosa/v5-piano.nava), not in
-# src_MusicAudioCreator: AE_NAVA_EXAMPLES_DIR points at that repository (default: the sibling, if present).
-if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/../test_MusicAudioCreator/examples")
-  set(_ae_nava_ex_default "${CMAKE_CURRENT_SOURCE_DIR}/../test_MusicAudioCreator")
+# AE_NAVA_DIR (cache variable defined by the engine; path to src-music-creator) points at a checkout.
+# The example file lives in the SIBLING test-music-creator (examples/lacrimosa/v5-piano.nava), not in
+# src-music-creator: AE_NAVA_EXAMPLES_DIR points at that repository (default: the sibling, if present).
+if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/../test-music-creator/examples")
+  set(_ae_nava_ex_default "${CMAKE_CURRENT_SOURCE_DIR}/../test-music-creator")
 else()
   set(_ae_nava_ex_default "")
 endif()
 set(AE_NAVA_EXAMPLES_DIR "${_ae_nava_ex_default}" CACHE PATH
-    "Path of test_MusicAudioCreator (holds examples/lacrimosa/v5-piano.nava used by nava_decoder_test)")
+    "Path of test-music-creator (holds examples/lacrimosa/v5-piano.nava used by nava_decoder_test)")
 if(TARGET ae_nava)
   if(NOT EXISTS "${AE_NAVA_EXAMPLES_DIR}/examples/lacrimosa/v5-piano.nava")
-    message(WARNING "test_AudioEngine: examples/lacrimosa/v5-piano.nava not found under AE_NAVA_EXAMPLES_DIR='${AE_NAVA_EXAMPLES_DIR}'; "
-                    "nava_decoder_test will fail. Pass -DAE_NAVA_EXAMPLES_DIR=/path/to/test_MusicAudioCreator.")
+    message(WARNING "test-audio-engine: examples/lacrimosa/v5-piano.nava not found under AE_NAVA_EXAMPLES_DIR='${AE_NAVA_EXAMPLES_DIR}'; "
+                    "nava_decoder_test will fail. Pass -DAE_NAVA_EXAMPLES_DIR=/path/to/test-music-creator.")
   endif()
   add_executable(nava_decoder_test ${TESTS_DIR}/tests/nava_decoder_test.cpp)
   target_link_libraries(nava_decoder_test PRIVATE ae_nava nava)
@@ -111,8 +111,8 @@ if(TARGET ae_nava)
   set_tests_properties(nava_decoder_test PROPERTIES TIMEOUT 600)
 endif()
 
-# Meta tests: the manual's test catalogue (doc_AudioEngine) must list every test; the Lean proofs
-# (doc_AudioEngine/proofs: models of requantizer, ring buffer, USB packing and SBC/RTP arithmetic) must build.
+# Meta tests: the manual's test catalogue (doc-audio-engine) must list every test; the Lean proofs
+# (doc-audio-engine/proofs: models of requantizer, ring buffer, USB packing and SBC/RTP arithmetic) must build.
 find_package(Python3 COMPONENTS Interpreter)
 if(Python3_Interpreter_FOUND)
   add_test(NAME audio_catalog_check COMMAND ${Python3_EXECUTABLE} -I ${TESTS_DIR}/tools/check_test_catalog.py

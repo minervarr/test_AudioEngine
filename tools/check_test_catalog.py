@@ -4,7 +4,7 @@
 
 Run:  python3 -I tools/check_test_catalog.py [path/to/05-test-catalogue.tex]
 The chapter path can also come from the environment variable AE_CATALOG_TEX
-(the argument wins).  Default: ../doc_AudioEngine/manual/chapters/05-test-catalogue.tex (sibling repository).
+(the argument wins).  Default: ../doc-audio-engine/manual/chapters/05-test-catalogue.tex (sibling repository).
 
 Fails (exit 1) when
   * a test registered with add_test(NAME <name> ...) in any CMakeLists.txt of the repo
@@ -18,7 +18,7 @@ import re
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-DEFAULT_TEX = os.path.join(os.path.dirname(ROOT), "doc_AudioEngine", "manual", "chapters", "05-test-catalogue.tex")
+DEFAULT_TEX = os.path.join(os.path.dirname(ROOT), "doc-audio-engine", "manual", "chapters", "05-test-catalogue.tex")
 SKIP_DIRS = {"third_party", ".git", "node_modules"}
 
 # add_test( NAME name ...), the name may be on the next line.  The engine registers its tests in a
