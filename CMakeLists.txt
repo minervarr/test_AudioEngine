@@ -3,7 +3,8 @@
 # in another sibling (doc_AudioEngine). Nothing is nested; override the paths with the cache variables.
 #
 #   cmake -S test_AudioEngine -B build -G Ninja && cmake --build build && ctest --test-dir build
-#   (add -DAE_NAVA_DIR=/path/to/musicAudioCreator to also build and run nava_decoder_test)
+#   (add -DAE_NAVA_DIR=/path/to/src_MusicAudioCreator to also build and run nava_decoder_test; the .nava
+#    example it decodes lives in test_MusicAudioCreator: see AE_NAVA_EXAMPLES_DIR below)
 #
 # Before the first configure, src_AudioEngine needs its vendored libraries (see its CMakeLists):
 #   git -C ../src_AudioEngine submodule update --init   (libusb, libFLAC)
@@ -86,13 +87,26 @@ foreach(t dsp_null_test dsp_bench a2dp_sbc_test requantize_test ring_buffer_test
 endforeach()
 
 # NAVA decoder: decodes a real example through ae::NavaDecoder (see the test header). Registered ONLY when
-# AE_NAVA_DIR (cache variable defined by the engine; path to musicAudioCreator) points at a checkout.
+# AE_NAVA_DIR (cache variable defined by the engine; path to src_MusicAudioCreator) points at a checkout.
+# The example file lives in the SIBLING test_MusicAudioCreator (examples/lacrimosa/v5-piano.nava), not in
+# src_MusicAudioCreator: AE_NAVA_EXAMPLES_DIR points at that repository (default: the sibling, if present).
+if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/../test_MusicAudioCreator/examples")
+  set(_ae_nava_ex_default "${CMAKE_CURRENT_SOURCE_DIR}/../test_MusicAudioCreator")
+else()
+  set(_ae_nava_ex_default "")
+endif()
+set(AE_NAVA_EXAMPLES_DIR "${_ae_nava_ex_default}" CACHE PATH
+    "Path of test_MusicAudioCreator (holds examples/lacrimosa/v5-piano.nava used by nava_decoder_test)")
 if(TARGET ae_nava)
+  if(NOT EXISTS "${AE_NAVA_EXAMPLES_DIR}/examples/lacrimosa/v5-piano.nava")
+    message(WARNING "test_AudioEngine: examples/lacrimosa/v5-piano.nava not found under AE_NAVA_EXAMPLES_DIR='${AE_NAVA_EXAMPLES_DIR}'; "
+                    "nava_decoder_test will fail. Pass -DAE_NAVA_EXAMPLES_DIR=/path/to/test_MusicAudioCreator.")
+  endif()
   add_executable(nava_decoder_test ${TESTS_DIR}/tests/nava_decoder_test.cpp)
   target_link_libraries(nava_decoder_test PRIVATE ae_nava nava)
   target_compile_options(nava_decoder_test PRIVATE -Wall)
   target_compile_definitions(nava_decoder_test PRIVATE
-      NAVA_EXAMPLE="${AE_NAVA_DIR}/examples/lacrimosa/v5-piano.nava")
+      NAVA_EXAMPLE="${AE_NAVA_EXAMPLES_DIR}/examples/lacrimosa/v5-piano.nava")
   add_test(NAME nava_decoder_test COMMAND nava_decoder_test)
   set_tests_properties(nava_decoder_test PROPERTIES TIMEOUT 600)
 endif()
