@@ -1,14 +1,14 @@
 #!/bin/sh
-# Usage: lean_check.sh [project_dir]   (default: ../doc-audio-engine/proofs, a sibling repository; the Mathlib project is proofs_real)
+# Usage: lean_check.sh [project_dir]   (default: ../doc_AudioEngine/proofs, a sibling repository; the Mathlib project is proofs_real)
 # Builds the Lean project and fails on: a build error, any `sorry`, or any axiom outside the
 # allowed set. Every source file is elaborated again (lake env lean) so that `#print axioms`
 # is read from fresh output even when `lake build` is fully cached; zero axiom lines is a failure.
-# Exit 77 (ctest SKIPPED) when `lake` is not installed. Models only: see doc-audio-engine manual chapter 07.
+# Exit 77 (ctest SKIPPED) when `lake` is not installed. Models only: see doc_AudioEngine manual chapter 07.
 set -u
 here=$(cd "$(dirname "$0")/.." && pwd)
-proj=${1:-$here/../doc-audio-engine/proofs}
+proj=${1:-$here/../doc_AudioEngine/proofs}
 command -v lake >/dev/null 2>&1 || { echo "SKIP: lake not found"; exit 77; }
-[ -d "$proj" ] || { echo "FAIL: Lean project not found at $proj (doc-audio-engine missing? pass its proofs path)"; exit 2; }
+[ -d "$proj" ] || { echo "FAIL: Lean project not found at $proj (doc_AudioEngine missing? pass its proofs path)"; exit 2; }
 cd "$proj" || exit 2
 out=$(mktemp) || exit 2
 trap 'rm -f "$out"' EXIT

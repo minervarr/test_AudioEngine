@@ -1,5 +1,5 @@
 // requantize_reference.h -- VERBATIM copy of core/dsp/requantize.h as it was BEFORE the two-step LCG jump
-// (src-audio-engine), namespace renamed ae -> ae_ref so it can sit next to the live one. It is the oracle of
+// (src_AudioEngine), namespace renamed ae -> ae_ref so it can sit next to the live one. It is the oracle of
 // audio_math_test: the live ae::Requantizer must return the same int32 words, sample for sample.
 #ifndef AE_TEST_REQUANTIZE_REFERENCE_H
 #define AE_TEST_REQUANTIZE_REFERENCE_H

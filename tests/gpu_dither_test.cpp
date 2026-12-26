@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // gpu_dither_test -- floatToInt16Dither on the GPU (gpu/dither_jump.comp: every thread jumps the LCG to its own sample
 // with the binary-exponentiation formula proved in lean/AudioProofs.lean) against the CPU function, bit for bit, on every
-// Vulkan device. Skips (77) without Vulkan or without the compiled shader. Needs the optional sibling src-vulkan-compute-engine.
+// Vulkan device. Skips (77) without Vulkan or without the compiled shader. Needs the optional sibling src_VkCompute.
 //  * N in {1, 2, 15, 16, 17, 33, 1000, 65539, 1 << 20}, inputs from -1.2 to 1.2 (so clipping is exercised) plus exact 0 and +-1;
 //  * a stream split into two buffers: the second continues the first's dither sequence (base index = samples already done),
 //    equal to the CPU generator that keeps its state between calls;

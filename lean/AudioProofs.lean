@@ -1,5 +1,5 @@
 /-
-  AudioProofs -- additions to doc-audio-engine/proofs (AeProofs: requantizer, ring buffer, USB, SBC).
+  AudioProofs -- additions to doc_AudioEngine/proofs (AeProofs: requantizer, ring buffer, USB, SBC).
   This file covers what those do not:
     * the LCG used by `ae::Requantizer::tpdf` and `DitherLCG::nextTPDF`, and its JUMP-AHEAD form
       (the basis of the optimisation: two steps = one multiply-add with precomputed constants);
