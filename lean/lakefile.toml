@@ -1,0 +1,5 @@
+name = "AudioProofs"
+defaultTargets = ["AudioProofs"]
+
+[[lean_lib]]
+name = "AudioProofs"

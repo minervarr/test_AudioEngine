@@ -70,13 +70,23 @@ target_link_libraries(requantize_test PRIVATE ae_core)
 add_executable(ring_buffer_test ${TESTS_DIR}/tests/ring_buffer_test.cpp)
 target_link_libraries(ring_buffer_test PRIVATE ae_core)
 
+# The Lean model (lean/AudioProofs.lean) against the real code, and the two-step LCG jump against the code before it.
+add_executable(audio_math_test ${TESTS_DIR}/tests/audio_math_test.cpp)
+target_link_libraries(audio_math_test PRIVATE ae_core)
+target_include_directories(audio_math_test PRIVATE ${TESTS_DIR}/tests)
+# not a test: ns/sample of the optimised Requantizer against the original
+add_executable(requantize_bench EXCLUDE_FROM_ALL ${TESTS_DIR}/tests/requantize_bench.cpp)
+target_link_libraries(requantize_bench PRIVATE ae_core)
+target_include_directories(requantize_bench PRIVATE ${TESTS_DIR}/tests)
+target_compile_options(requantize_bench PRIVATE -O3)
+
 add_executable(dsp_bench ${TESTS_DIR}/tests/dsp_bench.cpp)
 target_link_libraries(dsp_bench PRIVATE ae_core)
 target_include_directories(dsp_bench PRIVATE ${AE_BACKENDS}/usb)
 
 enable_testing()
 # SKIP_RETURN_CODE 77 is the automake convention; none of these tests needs hardware.
-foreach(t dsp_null_test dsp_bench a2dp_sbc_test requantize_test ring_buffer_test)
+foreach(t dsp_null_test dsp_bench a2dp_sbc_test requantize_test ring_buffer_test audio_math_test)
   add_test(NAME ${t} COMMAND ${t})
   set_tests_properties(${t} PROPERTIES TIMEOUT 600 SKIP_RETURN_CODE 77)
   if(MSVC)
