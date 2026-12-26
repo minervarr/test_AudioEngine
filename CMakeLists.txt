@@ -121,6 +121,32 @@ if(TARGET ae_nava)
   set_tests_properties(nava_decoder_test PROPERTIES TIMEOUT 600)
 endif()
 
+
+# --- optional GPU experiment: floatToInt16Dither on the GPU (needs the sibling src-vulkan-compute-engine and glslc) ---
+set(AE_VKC_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../src-vulkan-compute-engine" CACHE PATH
+    "Path of the vk_compute repository (src-vulkan-compute-engine), for the optional GPU dither test")
+get_filename_component(AE_VKC_DIR "${AE_VKC_DIR}" ABSOLUTE BASE_DIR "${CMAKE_BINARY_DIR}")
+find_program(AE_GLSLC glslc)
+if(EXISTS "${AE_VKC_DIR}/CMakeLists.txt" AND AE_GLSLC)
+  if(NOT TARGET vkc)
+    add_subdirectory("${AE_VKC_DIR}" "${CMAKE_BINARY_DIR}/vkc_src" EXCLUDE_FROM_ALL)
+  endif()
+  set(AE_GPU_SPV "${CMAKE_BINARY_DIR}/gpu/dither_jump.spv")
+  add_custom_command(OUTPUT "${AE_GPU_SPV}" COMMAND ${CMAKE_COMMAND} -E make_directory "${CMAKE_BINARY_DIR}/gpu"
+                     COMMAND ${AE_GLSLC} -fshader-stage=compute "${TESTS_DIR}/gpu/dither_jump.comp" -o "${AE_GPU_SPV}"
+                     DEPENDS "${TESTS_DIR}/gpu/dither_jump.comp")
+  add_custom_target(ae_gpu_shaders ALL DEPENDS "${AE_GPU_SPV}")
+  add_executable(gpu_dither_test ${TESTS_DIR}/tests/gpu_dither_test.cpp)
+  target_link_libraries(gpu_dither_test PRIVATE vkc)
+  target_include_directories(gpu_dither_test PRIVATE ${AE_SRC_DIR}/core/include)
+  target_compile_definitions(gpu_dither_test PRIVATE AE_GPU_SPV="${AE_GPU_SPV}")
+  add_dependencies(gpu_dither_test ae_gpu_shaders)
+  add_test(NAME gpu_dither_test COMMAND gpu_dither_test --spv ${AE_GPU_SPV})
+  set_tests_properties(gpu_dither_test PROPERTIES TIMEOUT 600 SKIP_RETURN_CODE 77)
+else()
+  message(STATUS "test-audio-engine: src-vulkan-compute-engine or glslc not found: gpu_dither_test is not built")
+endif()
+
 # Meta tests: the manual's test catalogue (doc-audio-engine) must list every test; the Lean proofs
 # (doc-audio-engine/proofs: models of requantizer, ring buffer, USB packing and SBC/RTP arithmetic) must build.
 find_package(Python3 COMPONENTS Interpreter)

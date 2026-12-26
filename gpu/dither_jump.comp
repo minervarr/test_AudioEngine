@@ -1,0 +1,47 @@
+#version 450
+// SPDX-License-Identifier: AGPL-3.0-only
+// floatToInt16Dither (core/dsp/audio_convert.h) on the GPU: each thread jumps the LCG to its first sample (binary exponentiation, lean/AudioProofs.lean: iter_closed, pw_double, geo_double), then steps sequentially through 16 samples. Output: two int16 per word. Bit for bit equal to the CPU function (tests/gpu_dither_test.cpp).
+layout(local_size_x = 256) in;
+layout(std430, binding = 0) readonly buffer In { float v[]; } src;
+layout(std430, binding = 1) writeonly buffer Out { uint v[]; } dst;     // two int16 values per word
+layout(push_constant) uniform P { uint count; uint seed; uint baseLo; uint baseHi; } pc;   // base = index of sample 0 of this buffer in the stream
+uvec2 compose(uvec2 f, uvec2 g) { return uvec2(g.x * f.x, g.x * f.y + g.y); }            // (a,c): first f then g
+uint jump(uint s0, uint nLo, uint nHi) {
+    uint a = 1u, c = 0u, ba = 1664525u, bc = 1013904223u;
+    for (int b = 0; b < 64; ++b) {
+        uint bit = b < 32 ? (nLo >> b) & 1u : (nHi >> (b - 32)) & 1u;
+        if (bit == 1u) { c = ba * c + bc; a = ba * a; }
+        bc = ba * bc + bc; ba = ba * ba;
+        if (b >= 31 && nHi == 0u) break;
+        if (b >= 32 && (nHi >> (b - 32 + 1)) == 0u) break;
+    }
+    return a * s0 + c;
+}
+const uint K = 16u;   // consecutive samples per thread: one jump, then sequential steps
+int one(uint s1, uint s2, float x) {
+    precise float u1 = float(s1 >> 8) * (1.0 / 16777216.0) - 0.5;
+    precise float u2 = float(s2 >> 8) * (1.0 / 16777216.0) - 0.5;
+    precise float d = u1 + u2;
+    precise float xs = x * 32767.0;
+    precise float scaled = xs + d;
+    return clamp(int(scaled), -32768, 32767);
+}
+void main() {
+    uint t = gl_GlobalInvocationID.x;
+    uint first = t * K;
+    if (first >= pc.count) return;
+    uint lo = pc.baseLo + first; uint hi = pc.baseHi + (lo < first ? 1u : 0u);
+    uint n2lo = lo << 1, n2hi = (hi << 1) | (lo >> 31);
+    uint nlo = n2lo, nhi = n2hi;                       // state after 2*(base+first) steps
+    uint s = jump(pc.seed, nlo, nhi);
+    for (uint j = 0u; j < K; j += 2u) {                // two samples -> one packed word
+        uint idx = first + j;
+        if (idx >= pc.count) break;
+        uint a1 = s * 1664525u + 1013904223u; uint a2 = a1 * 1664525u + 1013904223u;
+        uint b1 = a2 * 1664525u + 1013904223u; uint b2 = b1 * 1664525u + 1013904223u;
+        s = b2;
+        int q0 = one(a1, a2, src.v[idx]);
+        int q1 = idx + 1u < pc.count ? one(b1, b2, src.v[idx + 1u]) : 0;
+        dst.v[idx >> 1] = (uint(q0) & 0xFFFFu) | (uint(q1) << 16);
+    }
+}

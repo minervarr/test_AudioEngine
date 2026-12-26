@@ -10,6 +10,7 @@
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
+#include <random>
 #include <cstring>
 #include <limits>
 #include <vector>
@@ -127,6 +128,48 @@ int main() {
         DitherLCG r2;
         floatToInt16Dither(loud, o, 4, r2);
         for (std::int16_t v : o) assert(v >= 32766 || v <= -32766);
+    }
+
+    // ---- jump-ahead to any sample (lean/AudioProofs.lean: iter_closed, pw_double, geo_double) ------------
+    // A thread that only knows its sample index i reaches the generator state after n steps by binary exponentiation of the
+    // affine map s -> A s + C, with no other thread's help. The two states of sample i are those after 2i+1 and 2i+2 steps.
+    {
+        auto jump = [](std::uint32_t s0, std::uint64_t n) {
+            std::uint32_t a = 1, c = 0;                      // the map for 0 steps
+            std::uint32_t ba = 1664525u, bc = 1013904223u;   // the map for 2^b steps, starting at b = 0
+            for (; n; n >>= 1) {
+                if (n & 1) { c = ba * c + bc; a = ba * a; }  // compose: first the steps so far, then these 2^b
+                bc = ba * bc + bc; ba = ba * ba;             // doubling: (a, c) o (a, c)
+            }
+            return a * s0 + c;
+        };
+        // against the sequential generator, for 3 seeds and the first 100000 samples
+        for (std::uint32_t seed : {0x9E3779B9u, 0u, 0xFFFFFFFFu}) {
+            std::uint32_t st = seed;
+            for (std::uint64_t i = 0; i < 100000; ++i) {
+                st = st * 1664525u + 1013904223u; assert(jump(seed, 2 * i + 1) == st);
+                st = st * 1664525u + 1013904223u; assert(jump(seed, 2 * i + 2) == st);
+            }
+        }
+        // far indices, against the sequential generator advanced in one long run
+        std::uint32_t st = 0x12345678u; std::uint64_t at = 0;
+        for (std::uint64_t target : {1ull, 1000ull, 123456789ull, 1ull << 30, (1ull << 32) - 1, 1ull << 32, (1ull << 32) + 5, 5000000000ull}) {
+            while (at < target) { st = st * 1664525u + 1013904223u; ++at; }
+            assert(jump(0x12345678u, target) == st);
+        }
+        // and the sample itself: TPDF of sample i from the jumped states equals Requantizer's dither stream
+        std::mt19937 rng(77);
+        for (int t = 0; t < 2000; ++t) {
+            const std::uint32_t seed = (std::uint32_t)rng(); const std::uint64_t i = rng() % 5000;
+            std::uint32_t s = seed; double ref = 0;
+            for (std::uint64_t k = 0; k <= i; ++k) {
+                const std::uint32_t s1 = s * 1664525u + 1013904223u, s2 = s1 * 1664525u + 1013904223u; s = s2;
+                ref = ((double)(s1 >> 8) * (1.0 / 16777216.0) - 0.5) + ((double)(s2 >> 8) * (1.0 / 16777216.0) - 0.5);
+            }
+            const std::uint32_t j1 = jump(seed, 2 * i + 1), j2 = jump(seed, 2 * i + 2);
+            const double got = ((double)(j1 >> 8) * (1.0 / 16777216.0) - 0.5) + ((double)(j2 >> 8) * (1.0 / 16777216.0) - 0.5);
+            assert(std::memcmp(&ref, &got, sizeof ref) == 0);
+        }
     }
 
     // ---- wire_scale.h -----------------------------------------------------------------------------
