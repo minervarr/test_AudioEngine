@@ -3,7 +3,7 @@
 // PulseAudio, nothing between the encoder and the radio.
 //
 //     play_wav_to_bluetooth <MAC|substring of the name> <in.wav>
-//     play_wav_to_bluetooth 54:15:89:22:C5:D9 sine44.wav
+//     play_wav_to_bluetooth AA:BB:CC:DD:EE:01 sine44.wav
 //     play_wav_to_bluetooth LG-PL7 sine44.wav
 //
 // 16-bit integer WAV only -- SBC's input is S16 and this tool deliberately does
@@ -16,7 +16,7 @@
 // takes the headphones the moment they connect, and then this tool cannot have
 // them. Hand them over first:
 //
-//     pactl set-card-profile bluez_card.54_15_89_22_C5_D9 off
+//     pactl set-card-profile bluez_card.AA_BB_CC_DD_EE_01 off
 //
 // and give them back the same way (profile a2dp-sink) when finished. If that is
 // skipped the tool says so in words rather than playing to nothing -- which is
@@ -35,7 +35,7 @@ using namespace ae;
 static bool matches(const bluez::SinkDevice& d, const std::string& want) {
     if (want.empty()) return false;
     if (strcasecmp(d.address.c_str(), want.c_str()) == 0) return true;
-    // A substring of the name, so "LG-PL7" finds "LG-PL7(D9)".
+    // A substring of the name, so "LG-PL7" finds "LG-PL7(01)".
     std::string name = d.name, needle = want;
     for (char& c : name)   c = (char)tolower((unsigned char)c);
     for (char& c : needle) c = (char)tolower((unsigned char)c);
