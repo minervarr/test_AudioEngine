@@ -8,7 +8,8 @@
 #
 # Before the first configure, src_AudioEngine needs its vendored libraries (see its CMakeLists):
 #   git -C ../src_AudioEngine submodule update --init   (libusb, libFLAC)
-#   python3 ../src_AudioEngine/initialize_files.py       (mpg123 + LAME; only for the MP3 backend)
+#   (scripts/linux/build.sh and scripts/windows/build.ps1 do configure + build + ctest for you)
+#   python3 scripts/initialize_files.py                  (mpg123 + LAME into ../src_AudioEngine/third_party; only for the MP3 backend)
 cmake_minimum_required(VERSION 3.22)
 project(audio_engine_tests LANGUAGES C CXX)
 
@@ -19,7 +20,7 @@ set(AE_DOC_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../doc_AudioEngine" CACHE PATH
 
 get_filename_component(AE_SRC_DIR "${AE_SRC_DIR}" ABSOLUTE BASE_DIR "${CMAKE_BINARY_DIR}")
 get_filename_component(AE_DOC_DIR "${AE_DOC_DIR}" ABSOLUTE BASE_DIR "${CMAKE_BINARY_DIR}")
-if(NOT EXISTS "${AE_SRC_DIR}/CMakeLists.txt" OR NOT EXISTS "${AE_SRC_DIR}/core/include")
+if(NOT EXISTS "${AE_SRC_DIR}/CMakeLists.txt" OR NOT EXISTS "${AE_SRC_DIR}/include")
   message(FATAL_ERROR
     "test_AudioEngine: the engine (src_AudioEngine) was not found at '${AE_SRC_DIR}'.\n"
     "Clone/place src_AudioEngine next to test_AudioEngine, or pass -DAE_SRC_DIR=/path/to/src_AudioEngine.")
@@ -138,7 +139,7 @@ if(EXISTS "${AE_VKC_DIR}/CMakeLists.txt" AND AE_GLSLC)
   add_custom_target(ae_gpu_shaders ALL DEPENDS "${AE_GPU_SPV}")
   add_executable(gpu_dither_test ${TESTS_DIR}/tests/gpu_dither_test.cpp)
   target_link_libraries(gpu_dither_test PRIVATE vkc)
-  target_include_directories(gpu_dither_test PRIVATE ${AE_SRC_DIR}/core/include)
+  target_include_directories(gpu_dither_test PRIVATE ${AE_SRC_DIR}/include)
   target_compile_definitions(gpu_dither_test PRIVATE AE_GPU_SPV="${AE_GPU_SPV}")
   add_dependencies(gpu_dither_test ae_gpu_shaders)
   add_test(NAME gpu_dither_test COMMAND gpu_dither_test --spv ${AE_GPU_SPV})
