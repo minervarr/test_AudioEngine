@@ -129,9 +129,9 @@ if(TARGET ae_nava)
 endif()
 
 
-# --- optional GPU experiment: floatToInt16Dither on the GPU (needs the sibling src_VkCompute and glslc) ---
-set(AE_VKC_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../src_VkCompute" CACHE PATH
-    "Path of the vk_compute repository (src_VkCompute), for the optional GPU dither test")
+# --- optional GPU experiment: floatToInt16Dither on the GPU (needs the sibling src_VulkanCompute and glslc) ---
+set(AE_VKC_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../src_VulkanCompute" CACHE PATH
+    "Path of the vk_compute repository (src_VulkanCompute), for the optional GPU dither test")
 get_filename_component(AE_VKC_DIR "${AE_VKC_DIR}" ABSOLUTE BASE_DIR "${CMAKE_BINARY_DIR}")
 find_program(AE_GLSLC glslc)
 if(EXISTS "${AE_VKC_DIR}/CMakeLists.txt" AND AE_GLSLC)
@@ -151,7 +151,7 @@ if(EXISTS "${AE_VKC_DIR}/CMakeLists.txt" AND AE_GLSLC)
   add_test(NAME gpu_dither_test COMMAND gpu_dither_test --spv ${AE_GPU_SPV})
   set_tests_properties(gpu_dither_test PROPERTIES TIMEOUT 600 SKIP_RETURN_CODE 77)
 else()
-  message(STATUS "test_AudioEngine: src_VkCompute or glslc not found: gpu_dither_test is not built")
+  message(STATUS "test_AudioEngine: src_VulkanCompute or glslc not found: gpu_dither_test is not built")
 endif()
 
 # Meta tests: the manual's test catalogue (doc_AudioEngine) must list every test; the Lean proofs
