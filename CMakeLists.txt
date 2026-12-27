@@ -75,6 +75,12 @@ target_link_libraries(ring_buffer_test PRIVATE ae_core)
 add_executable(audio_math_test ${TESTS_DIR}/tests/audio_math_test.cpp)
 target_link_libraries(audio_math_test PRIVATE ae_core)
 target_include_directories(audio_math_test PRIVATE ${TESTS_DIR}/tests)
+# SIMD kernels (core/dsp/simd.h): each ISA bit-identical to the frozen scalar loops; plus the throughput bench.
+add_executable(dsp_simd_test ${TESTS_DIR}/tests/dsp_simd_test.cpp)
+target_link_libraries(dsp_simd_test PRIVATE ae_core)
+add_executable(dsp_simd_bench EXCLUDE_FROM_ALL ${TESTS_DIR}/tests/dsp_simd_bench.cpp)
+target_link_libraries(dsp_simd_bench PRIVATE ae_core)
+target_compile_options(dsp_simd_bench PRIVATE -O3)
 # not a test: ns/sample of the optimised Requantizer against the original
 add_executable(requantize_bench EXCLUDE_FROM_ALL ${TESTS_DIR}/tests/requantize_bench.cpp)
 target_link_libraries(requantize_bench PRIVATE ae_core)
@@ -87,7 +93,7 @@ target_include_directories(dsp_bench PRIVATE ${AE_BACKENDS}/usb)
 
 enable_testing()
 # SKIP_RETURN_CODE 77 is the automake convention; none of these tests needs hardware.
-foreach(t dsp_null_test dsp_bench a2dp_sbc_test requantize_test ring_buffer_test audio_math_test)
+foreach(t dsp_null_test dsp_bench dsp_simd_test a2dp_sbc_test requantize_test ring_buffer_test audio_math_test)
   add_test(NAME ${t} COMMAND ${t})
   set_tests_properties(${t} PROPERTIES TIMEOUT 600 SKIP_RETURN_CODE 77)
   if(MSVC)
