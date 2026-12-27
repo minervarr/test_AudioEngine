@@ -28,6 +28,8 @@ int main() {
     std::vector<float> f(N); for (auto& v : f) v = (float)(int64_t)g() / 9.2e18f;
     std::vector<uint8_t> o8(N * 4); std::vector<int32_t> o32(N); std::vector<int16_t> o16(N);
     uint32_t st = 0x12345678u;
+    std::vector<uint8_t> dl(N * 4), dr(N * 4), dout(N * 16); for (auto& v : dl) v = (uint8_t)g(); for (auto& v : dr) v = (uint8_t)g();
+    int dopc = 0;
     struct Case { const char* name; std::function<void()> fn; };
     Case cases[] = {
         {"pack24 from int32 (USB 3-byte subslot)", [&] { ae::simd::pack24_from_i32(i32.data(), N, o8.data()); }},
@@ -35,6 +37,11 @@ int main() {
         {"requantize 24-bit (no dither path)", [&] { ae::simd::requantize_plain(d.data(), o32.data(), N, 24); }},
         {"requantize 20-bit (no dither path)", [&] { ae::simd::requantize_plain(d.data(), o32.data(), N, 20); }},
         {"float -> int16 TPDF dither", [&] { ae::simd::float_to_int16_dither(f.data(), o16.data(), N, st); }},
+        {"DSD bit reversal (per byte)", [&] { ae::simd::dsd_bitreverse(dl.data(), dout.data(), N * 4); }},
+        {"DSD native 32-bit pack (per frame)", [&] { ae::simd::dsd_pack_native(dl.data(), dr.data(), N, dout.data()); }},
+        {"DSD DoP pack, 4-byte subslot (per frame)", [&] { ae::simd::dsd_pack_dop(dl.data(), dr.data(), N, dout.data(), dopc, true); }},
+        {"DSD DoP pack, 3-byte subslot (per frame)", [&] { ae::simd::dsd_pack_dop(dl.data(), dr.data(), N, dout.data(), dopc, false); }},
+        {"DSD 16x decimation to PCM16 (per frame)", [&] { ae::simd::dsd_decimate16(dl.data(), dr.data(), N, dout.data()); }},
     };
     std::printf("%-42s %12s %20s\n", "kernel", "scalar ns/s", "simd ns/s  (ratio)");
     for (auto& c : cases) {

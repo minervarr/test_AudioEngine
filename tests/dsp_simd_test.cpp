@@ -5,6 +5,7 @@
 #include <cassert>
 #include <cmath>
 #include <cstdint>
+#include <algorithm>
 #include <cstdio>
 #include <cstring>
 #include <limits>
@@ -12,6 +13,7 @@
 #include <vector>
 
 #include "core/dsp/simd.h"
+#include "core/dsp/dsd/dsd_packager.h"
 
 static std::mt19937_64 rng(2026);
 static long g_fail = 0;
@@ -98,6 +100,50 @@ static float rand_float() {
     }
 }
 
+// ---- DSD: the loops of DsdPackager / DsdDecoder as they stood before the kernels ------------------------------------------
+static int ref_pop(uint8_t b) { return __builtin_popcount((unsigned)b) * 2 - 8; }
+static int ref_clamp16(int v) { return v > 32767 ? 32767 : (v < -32768 ? -32768 : v); }
+static int ref_dop(const uint8_t* left, const uint8_t* right, int srcLen, int channels, uint8_t* out, int& frameCounter, int subslotBytes) {
+    int frames = srcLen / 2, pos = 0, counter = frameCounter;
+    bool pad = (subslotBytes == 4);
+    for (int f = 0; f < frames; f++) {
+        int markerByte = ((counter & 1) == 0) ? 0x05 : 0xFA;
+        counter++;
+        int li = f * 2;
+        uint8_t lHi = left[li], lLo = left[li + 1];
+        if (pad) out[pos++] = 0;
+        out[pos++] = lLo; out[pos++] = lHi; out[pos++] = (uint8_t)markerByte;
+        if (channels >= 2) {
+            uint8_t rHi = right[li], rLo = right[li + 1];
+            if (pad) out[pos++] = 0;
+            out[pos++] = rLo; out[pos++] = rHi; out[pos++] = (uint8_t)markerByte;
+        }
+    }
+    frameCounter = counter;
+    return pos;
+}
+static int ref_native(const uint8_t* left, const uint8_t* right, int srcLen, uint8_t* out) {
+    int frames = srcLen / 4, pos = 0;
+    for (int f = 0; f < frames; f++) {
+        int li = f * 4;
+        for (int k = 0; k < 4; ++k) out[pos++] = left[li + k];
+        for (int k = 0; k < 4; ++k) out[pos++] = right[li + k];
+    }
+    return pos;
+}
+static int ref_decimate(const uint8_t* left, const uint8_t* right, int srcLen, uint8_t* out) {
+    int frames = srcLen / 2, pos = 0;
+    for (int f = 0; f < frames; f++) {
+        int li = f * 2;
+        int lPcm = ref_clamp16((ref_pop(left[li]) + ref_pop(left[li + 1])) * 1024);
+        out[pos++] = (uint8_t)(lPcm & 0xFF); out[pos++] = (uint8_t)((lPcm >> 8) & 0xFF);
+        int rPcm = ref_clamp16((ref_pop(right[li]) + ref_pop(right[li + 1])) * 1024);
+        out[pos++] = (uint8_t)(rPcm & 0xFF); out[pos++] = (uint8_t)((rPcm >> 8) & 0xFF);
+    }
+    return pos;
+}
+static uint8_t ref_rev(uint8_t v) { int r = 0, x = v; for (int b = 0; b < 8; b++) { r = (r << 1) | (x & 1); x >>= 1; } return (uint8_t)r; }
+
 int main() {
     int covered = 0;
     for (ae::simd::Isa isa : {ae::simd::Isa::Avx2, ae::simd::Isa::Neon}) {
@@ -147,6 +193,38 @@ int main() {
                 CHECK(a == b, "dither call %d n=%d", call, n);
                 CHECK(st == ref.state, "dither state after call %d (n=%d)", call, n);
             }
+        }
+        // 5. DSD kernels (all sizes, so every tail; guard bytes after the exact output must stay untouched) ----------------------
+        for (int n = 0; n <= 140; ++n) {
+            std::vector<uint8_t> l(n + 8), r(n + 8);
+            for (auto& v : l) v = (uint8_t)rng();
+            for (auto& v : r) v = (uint8_t)rng();
+            // bit reversal, also in place
+            std::vector<uint8_t> a(n + 40, 0xAB), b(n + 40, 0xAB);
+            for (int i = 0; i < n; ++i) a[i] = ref_rev(l[i]);
+            ae::simd::dsd_bitreverse(l.data(), b.data(), n);
+            CHECK(a == b, "bitreverse n=%d", n);
+            std::vector<uint8_t> inpl(l.begin(), l.begin() + n);
+            ae::simd::dsd_bitreverse(inpl.data(), inpl.data(), n);
+            CHECK(std::equal(inpl.begin(), inpl.end(), a.begin()), "bitreverse in place n=%d", n);
+            // native, decimate: srcLen = n
+            std::vector<uint8_t> o1(n * 2 + 80, 0xAB), o2(n * 2 + 80, 0xAB);
+            ref_native(l.data(), r.data(), n, o1.data());
+            ae::simd::dsd_pack_native(l.data(), r.data(), n / 4, o2.data());
+            CHECK(o1 == o2, "native n=%d", n);
+            std::fill(o1.begin(), o1.end(), 0xAB); std::fill(o2.begin(), o2.end(), 0xAB);
+            ref_decimate(l.data(), r.data(), n, o1.data());
+            ae::simd::dsd_decimate16(l.data(), r.data(), n / 2, o2.data());
+            CHECK(o1 == o2, "decimate n=%d", n);
+            // DoP: both subslot sizes, both starting parities, and through the DsdPackager entry points
+            for (int sub : {3, 4})
+                for (int c0 : {0, 1, 7}) {
+                    std::vector<uint8_t> d1(n * 4 + 80, 0xAB), d2(n * 4 + 80, 0xAB);
+                    int k1 = c0, k2 = c0;
+                    const int w1 = ref_dop(l.data(), r.data(), n, 2, d1.data(), k1, sub);
+                    const int w2 = ae::DsdPackager::packDop(l.data(), r.data(), n, 2, d2.data(), k2, sub);
+                    CHECK(w1 == w2 && d1 == d2 && k1 == k2, "dop n=%d sub=%d c0=%d", n, sub, c0);
+                }
         }
         std::printf("  isa %d: %s\n", (int)isa, g_fail == before ? "identical to the frozen scalar loops" : "MISMATCH");
         ++covered;
