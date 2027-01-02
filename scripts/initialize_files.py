@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""initialize_files.py — fetch the download-vendored third-party MP3 libraries.
+"""initialize_files.py — fetch the download-vendored third-party MP3 decoding library.
 
-The engine builds native MP3 support from two upstream libraries that have **no
-official Git repository** (upstream is SVN + release tarballs): libmpg123
-(decode) and LAME/libmp3lame (encode). Rather than commit their multi-megabyte
-source into this repo, we download the pinned **official** release tarballs on
-demand and extract only the subset the build needs into ``third_party/``.
+The engine builds native MP3 decoding from libmpg123, an upstream library that has
+**no official Git repository** (upstream is SVN + release tarballs). Rather than
+commit its multi-megabyte source into this repo, we download the pinned
+**official** release tarball on demand and extract only the subset the build
+needs into ``third_party/``.
 
 Run this once after cloning, and again whenever a pin below changes:
 
@@ -18,18 +18,18 @@ Pure standard library — cross-platform (Windows / macOS / Linux), no pip deps.
 Importable too: ``from initialize_files import ensure_all; ensure_all()``.
 
 What stays committed (small, essential) and is NOT downloaded:
-  * the build-generated ``config.h`` in ``third_party/{mpg123,lame}-config/``
-  * ``cmake/ae_mpg123.cmake`` / ``cmake/ae_lame.cmake``
+  * the build-generated ``config.h`` in ``third_party/mpg123-config/``
+  * ``cmake/ae_mpg123.cmake``
   * the engine glue in ``backends/mp3/``
 
-Licensing: only the *libraries* are fetched (libmpg123 is LGPL-2.1; libmp3lame
-is LGPL) — never the GPL ``mpg123`` / ``lame`` command-line tools. The upstream
-license files (COPYING/LICENSE) are extracted alongside the source.
+Licensing: only the *library* is fetched (libmpg123 is LGPL-2.1) — never the GPL
+``mpg123`` command-line tools. The upstream license files (COPYING/AUTHORS) are
+extracted alongside the source.
 
 To bump a version: change ``url``/``version``/``sha256`` below, then regenerate
 the matching ``config.h`` (cross-``./configure`` for aarch64-linux-android — see
-``cmake/ae_mpg123.cmake`` / ``ae_lame.cmake`` for the exact options) and, if the
-upstream source list changed, update those cmake helpers.
+``cmake/ae_mpg123.cmake`` for the exact options) and, if the upstream source list
+changed, update that cmake helper.
 """
 
 from __future__ import annotations
@@ -64,19 +64,6 @@ COMPONENTS = [
             "src/version.h", "COPYING", "AUTHORS",
         ],
         "sentinel": "src/libmpg123/libmpg123.c",
-    },
-    {
-        "name": "lame",
-        "version": "3.100",
-        "role": "MP3 encode (libmp3lame, LGPL)",
-        "url": "https://downloads.sourceforge.net/project/lame/lame/3.100/lame-3.100.tar.gz",
-        "sha256": "ddfe36cab873794038ae2c1210557ad34857a4b6bdc515785d1da9e175b1da1e",
-        "dest": os.path.join("third_party", "lame"),
-        "keep": [
-            "libmp3lame/", "mpglib/", "include/",
-            "COPYING", "LICENSE", "README", "AUTHORS",
-        ],
-        "sentinel": "libmp3lame/lame.c",
     },
 ]
 
@@ -184,7 +171,7 @@ def ensure_all(force: bool = False) -> None:
 
 
 def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(description="Fetch download-vendored MP3 libraries (mpg123, LAME).")
+    ap = argparse.ArgumentParser(description="Fetch the download-vendored MP3 decoding library (libmpg123).")
     g = ap.add_mutually_exclusive_group()
     g.add_argument("--force", action="store_true", help="re-fetch even if already present")
     g.add_argument("--clean", action="store_true", help="remove the downloaded source trees")

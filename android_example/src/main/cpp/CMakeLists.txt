@@ -28,14 +28,12 @@ add_compile_definitions(_FILE_OFFSET_BITS=64 "HAVE_FSEEKO=")
 include(${AE_ROOT}/cmake/ae_libusb.cmake)
 ae_add_libusb(usb1)
 
-# libmpg123 (LGPL-2.1) native MP3 decoder + LAME/libmp3lame (LGPL) MP3 encoder.
-# Both are autotools libs with no CMake, built via our helpers against a
-# build-generated config.h kept outside the pristine third_party trees (same
-# pattern as ae_libusb). Native MP3 = identical on every OEM, unlike AMediaCodec.
+# libmpg123 (LGPL-2.1) native MP3 decoder. Autotools lib with no CMake, built
+# via our helper against a build-generated config.h kept outside the pristine
+# third_party tree (same pattern as ae_libusb). Native MP3 = identical on every
+# OEM, unlike AMediaCodec.
 include(${AE_ROOT}/cmake/ae_mpg123.cmake)
 ae_add_mpg123(mpg123)
-include(${AE_ROOT}/cmake/ae_lame.cmake)
-ae_add_lame(mp3lame)
 
 # libFLAC static lib (BSD-3-Clause; decoder + encoder) for native FLAC playback
 # and recording — identical on every OEM, unlike AMediaCodec. Build ONLY the
@@ -78,9 +76,8 @@ add_library(${CMAKE_PROJECT_NAME} SHARED
     # FLAC backend (native decode + encode via vendored libFLAC)
     ${AE_BACKENDS}/flac/flac_decoder.cpp
     ${AE_BACKENDS}/flac/flac_encoder.cpp
-    # MP3 backend (native decode via libmpg123 + encode via LAME)
-    ${AE_BACKENDS}/mp3/mp3_decoder.cpp
-    ${AE_BACKENDS}/mp3/mp3_encoder.cpp)
+    # MP3 backend (native decode via libmpg123)
+    ${AE_BACKENDS}/mp3/mp3_decoder.cpp)
 
 target_include_directories(${CMAKE_PROJECT_NAME} PRIVATE
     ${AE_CORE}/include
@@ -105,7 +102,6 @@ target_link_libraries(${CMAKE_PROJECT_NAME}
     usb1
     FLAC
     mpg123
-    mp3lame
     aaudio
     mediandk
     android

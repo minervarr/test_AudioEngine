@@ -9,7 +9,7 @@
 # Before the first configure, src_AudioEngine needs its vendored libraries (see its CMakeLists):
 #   git -C ../src_AudioEngine submodule update --init   (libusb, libFLAC)
 #   (scripts/linux/build.sh and scripts/windows/build.ps1 do configure + build + ctest for you)
-#   python3 scripts/initialize_files.py                  (mpg123 + LAME into ../src_AudioEngine/third_party; only for the MP3 backend)
+#   python3 scripts/initialize_files.py                  (mpg123 into ../src_AudioEngine/third_party; only for the MP3 backend)
 cmake_minimum_required(VERSION 3.22)
 project(audio_engine_tests LANGUAGES C CXX)
 
